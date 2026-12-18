@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Chart & ระบบปฏิบัติงาน</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg-color:#050505;--primary:#00b4d8;--card-bg:#111827;--text-main:#f8fafc;--border:#334155;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Kanit',sans-serif;}
+body{background-color:var(--bg-color);color:var(--text-main);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* Header & Project Tabs */
+.header{background:#0f172a;padding:15px 30px;border-bottom:1px solid #1e293b;z-index:10;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}
+.header-left{display:flex;align-items:center;gap:15px;flex-wrap:wrap;}
+.local-tabs-container{display:flex;gap:8px;overflow-x:auto;flex-wrap:wrap;align-items:center;}
+.local-tab-btn{padding:6px 16px;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:20px;font-size:0.9rem;cursor:pointer;white-space:nowrap;transition:all 0.15s;}
+.local-tab-btn:hover{border-color:#00b4d8;color:#fff;}
+.local-tab-btn.active{background:#00b4d8;color:#050505;border-color:#00b4d8;font-weight:600;}
+.btn-add-project{padding:6px 14px;background:rgba(0,180,216,0.15);color:#38bdf8;border:1px dashed #00b4d8;border-radius:20px;font-size:0.85rem;cursor:pointer;white-space:nowrap;}
+.btn-add-project:hover{background:rgba(0,180,216,0.25);}
+
+/* Buttons & Controls */
+.btn-save{background:#00b4d8;color:#050505;font-weight:600;border:none;padding:9px 18px;border-radius:8px;cursor:pointer;}
+.btn-cancel{background:#e2e8f0;color:#1e293b;border:none;padding:9px 15px;border-radius:8px;cursor:pointer;}
+.rm-scale-btn{padding:5px 12px;background:transparent;color:#94a3b8;border-radius:6px;cursor:pointer;font-size:0.85rem;border:none;}
+.rm-scale-btn.active{background:#00b4d8;color:#050505;font-weight:600;}
+.task-action-btn{background:transparent;border:1px solid #475569;color:#94a3b8;border-radius:4px;cursor:pointer;padding:2px 6px;font-size:0.7rem;}
+.task-action-btn.primary{border-color:#06b6d4;color:#06b6d4;}
+.dash-check-label{display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;color:#38bdf8;cursor:pointer;background:#0f172a;padding:2px 6px;border-radius:4px;border:1px solid #1e3a8a;user-select:none;}
+.dash-check-label input{width:auto;cursor:pointer;accent-color:#06b6d4;}
+
+/* Status Legend & Badges */
+.status-legend{display:flex;gap:14px;align-items:center;margin-bottom:10px;font-size:0.78rem;color:#cbd5e1;flex-wrap:wrap;}
+.legend-item{display:inline-flex;align-items:center;gap:6px;}
+.legend-dot{width:11px;height:11px;border-radius:3px;display:inline-block;}
+.st-pill{display:inline-block;font-size:0.65rem;padding:0px 6px;border-radius:10px;font-weight:600;margin-left:5px;vertical-align:middle;}
+.st-pill-todo{background:rgba(245,158,11,0.18);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);}
+.st-pill-doing{background:rgba(59,130,246,0.2);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);}
+.st-pill-done{background:rgba(16,185,129,0.2);color:#34d399;border:1px solid rgba(16,185,129,0.4);}
+
+/* Gantt Grid */
+.full-view-container{display:flex;flex-direction:column;padding:20px 30px;flex:1;overflow-y:auto;min-height:0;}
+.rm-grid{border:1px solid #333;border-radius:8px;background:#0a0a0a;display:flex;flex-direction:column;}
+.rm-q{display:flex;align-items:center;justify-content:center;font-weight:600;font-size:0.9rem;color:#38bdf8;box-sizing:border-box;}
+.rm-m{display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:#cbd5e1;box-sizing:border-box;}
+.rm-task-card{position:absolute;border-radius:6px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;overflow:hidden;z-index:2;box-shadow:0 4px 6px rgba(0,0,0,0.35);}
+.rm-subtask-bar{position:absolute;border-radius:5px;padding:2px 8px;cursor:pointer;display:flex;align-items:center;overflow:hidden;z-index:2;box-shadow:0 2px 5px rgba(0,0,0,0.35);transition:filter 0.15s;}
+.rm-subtask-bar:hover{filter:brightness(1.12);}
+.rm-progress-bg{position:absolute;left:0;bottom:0;height:4px;background:rgba(255,255,255,0.45);z-index:3;}
+.outcome-badge{font-size:0.72rem;color:#34d399;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.subdate-badge{font-size:0.7rem;color:#93c5fd;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* Modals */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);display:none;justify-content:center;align-items:flex-start;padding-top:5vh;z-index:2000;overflow-y:auto;}
+.modal-content{background:#ffffff;color:#1e293b;padding:25px;border-radius:12px;width:95%;max-width:480px;margin-bottom:5vh;box-shadow:0 20px 25px -5px rgba(0,0,0,0.3);}
+.modal-content.large{max-width:920px;}
+.modal-content.xlarge{max-width:900px;}
+.form-group{margin-bottom:15px;}
+.form-group label{display:block;margin-bottom:5px;font-size:0.9rem;font-weight:500;color:#334155;}
+.form-group input, .form-group select, .form-group textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #cbd5e1;font-size:0.95rem;}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;}
+
+/* Subtask Kanban inside Modal */
+.st-col{background:#f8fafc;border-radius:8px;flex:1;padding:10px;min-height:180px;border:1px solid #e2e8f0;display:flex;flex-direction:column;gap:8px;}
+.st-col-title{font-size:0.9rem;font-weight:600;text-align:center;border-bottom:2px solid #e2e8f0;padding-bottom:5px;color:#334155;}
+.st-card{background:white;padding:10px;border-radius:6px;font-size:0.85rem;border:1px solid #e2e8f0;border-left:4px solid #00b4d8;cursor:grab;display:flex;justify-content:space-between;gap:8px;box-shadow:0 1px 3px rgba(0,0,0,0.05);}
+.st-todo{border-left-color:#f59e0b;}
+.st-doing{border-left-color:#3b82f6;}
+.st-done{border-left-color:#10b981;}
+.st-del-btn{background:none;border:none;cursor:pointer;padding:2px 4px;border-radius:4px;}
+
+.loading-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:#050505;display:flex;justify-content:center;align-items:center;z-index:3000;font-size:1.2rem;font-weight:500;color:#00b4d8;}
+</style>
+</head>
+
+<body>
+<div class="loading-overlay" id="loading">🔄 กำลังโหลดข้อมูล Gantt Chart...</div>
+
+<!-- Top Bar with Project Tabs -->
+<div class="header">
+    <div class="header-left">
+        <h1 style="color:#00b4d8; font-size:1.45rem; margin:0;">📅 Gantt Chart</h1>
+        <div id="ganttLocalTabs" class="local-tabs-container"></div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button class="btn-save" onclick="window.openGanttModal()">+ เพิ่มแผนงาน</button>
+        <div style="display:flex; gap:4px; background:#1e293b; padding:4px; border-radius:8px; border:1px solid #334155;">
+            <button class="rm-scale-btn active" id="btn-gantt-1m" onclick="window.setGanttScale('1m')">รายเดือน</button>
+            <button class="rm-scale-btn" id="btn-gantt-3m" onclick="window.setGanttScale('3m')">รายไตรมาส</button>
+            <button class="rm-scale-btn" id="btn-gantt-1y" onclick="window.setGanttScale('1y')">รายปี</button>
+        </div>
+        <div style="display:flex; gap:6px; background:#1e293b; padding:4px 8px; border-radius:8px; border:1px solid #334155; align-items:center;">
+            <button class="btn-cancel" style="background:#334155; color:#fff; padding:4px 10px;" onclick="window.changeGanttOffset(-1)">◀</button>
+            <span id="ganttNavLabel" style="color:#38bdf8; font-weight:600; min-width:95px; text-align:center; font-size:0.9rem;"></span>
+            <button class="btn-cancel" style="background:#334155; color:#fff; padding:4px 10px;" onclick="window.changeGanttOffset(1)">▶</button>
+        </div>
+    </div>
+</div>
+
+<!-- Main Gantt Container -->
+<div class="full-view-container">
+    <div class="status-legend">
+        <span style="color:#94a3b8; font-weight:500;">สีแถบงานย่อยแยกตามสถานะ:</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> รับมอบ (To Do)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span> กำลังทำ (Doing)</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span> เสร็จสิ้น (Done)</span>
+    </div>
+    <div id="ganttContainer" style="flex:1;"></div>
+</div>
+
+<!-- Modal: Add / Edit Task -->
+<div class="modal-overlay" id="ganttModal">
+    <div class="modal-content large">
+        <h3 id="ganttModalTitle" style="color:#00b4d8; margin-bottom:15px;">➕ เพิ่มแผนงาน</h3>
+        <input type="hidden" id="ganttEditId">
+        <div style="display:flex; gap:15px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:250px;">
+                <div class="form-group">
+                    <label>จัดอยู่ใน Project (แท็บด้านบน)</label>
+                    <select id="ganttRmCategory"></select>
+                </div>
+                <div class="form-group">
+                    <label>ชื่องานหลัก</label>
+                    <input type="text" id="ganttTitle" placeholder="ระบุชื่องานหลัก...">
+                </div>
+                <div class="form-group">
+                    <label style="color:#059669;">🎯 ผลที่จะได้รับ (งานหลัก)</label>
+                    <input type="text" id="ganttExpectedOutcome" placeholder="ระบุเป้าหมายหรือผลลัพธ์ที่จะได้รับ...">
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1;">
+                        <label>ความคืบหน้า (%)</label>
+                        <input type="number" id="ganttProgress" min="0" max="100" value="0">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label>สีของแถบงานหลัก</label>
+                        <input type="color" id="ganttColor" value="#00b4d8" style="height:42px; padding:2px;">
+                    </div>
+                </div>
+            </div>
+            <div style="flex:1; min-width:250px;">
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1;"><label>วันที่เริ่ม</label><input type="date" id="ganttStartDate"></div>
+                    <div class="form-group" style="flex:1;"><label>วันที่สิ้นสุด</label><input type="date" id="ganttEndDate"></div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <div class="form-group" style="flex:1;"><label style="color:#10b981;">✅ เริ่มทำจริง (แก้ได้)</label><input type="date" id="ganttActualStart"></div>
+                    <div class="form-group" style="flex:1;"><label style="color:#10b981;">✅ เสร็จจริง (แก้ได้)</label><input type="date" id="ganttActualEnd"></div>
+                </div>
+            </div>
+        </div>
+
+        <hr style="border-top:1px dashed #cbd5e1; margin:15px 0;">
+        <h4 style="color:#0284c7; margin-bottom:10px;">📋 กิจกรรมย่อย (Sub-tasks)</h4>
+        <div style="display:flex; gap:8px; margin-bottom:15px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="newSubTaskInput" placeholder="ตั้งชื่อกิจกรรมย่อย..." style="flex:2; min-width:160px; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="text" id="newSubTaskOutcome" placeholder="🎯 ผลที่จะได้รับ..." style="flex:1.6; min-width:130px; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">
+            <input type="text" id="newSubTaskAssignee" placeholder="ผู้รับผิดชอบ" style="flex:1; min-width:95px; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">
+            <div style="display:inline-flex; align-items:center; gap:4px;">
+                <span style="font-size:0.75rem; color:#475569;">เริ่ม:</span>
+                <input type="date" id="newSubTaskStartDate" title="วันที่เริ่มกิจกรรมย่อย" style="padding:7px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.8rem;">
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:4px;">
+                <span style="font-size:0.75rem; color:#475569;">ถึง:</span>
+                <input type="date" id="newSubTaskEndDate" title="วันที่สิ้นสุดกิจกรรมย่อย" style="padding:7px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.8rem;">
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.85rem; white-space:nowrap; cursor:pointer; color:#334155;">
+                <input type="checkbox" id="newSubTaskDashboard" style="width:auto;"> ขึ้น Dashboard
+            </label>
+            <button class="btn-save" style="padding:8px 14px;" onclick="window.addSubTask()">+ เพิ่ม</button>
+        </div>
+        <div id="subTaskKanban" style="display:flex; gap:15px; overflow-x:auto;"></div>
+
+        <div class="modal-actions" style="margin-top:20px; border-top:1px solid #e2e8f0; padding-top:15px; justify-content:space-between;">
+            <button class="btn-cancel" style="background:#ef233c; color:white;" id="btnDelGantt" onclick="window.deleteGanttTask()">🗑️ ลบแผนงาน</button>
+            <div style="display:flex; gap:10px;">
+                <button class="btn-cancel" onclick="window.closeGanttModal()">ยกเลิก</button>
+                <button class="btn-save" onclick="window.saveGanttTask()">💾 บันทึก</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Journal -->
+<div class="modal-overlay" id="journalModal">
+    <div class="modal-content xlarge" style="background:#1e293b; color:#fff;">
+        <h3 style="color:#06b6d4; margin-bottom:8px;">📓 บันทึกผลการปฏิบัติงาน</h3>
+        <h4 id="journalTaskTitle" style="color:#cbd5e1; margin-bottom:15px; border-bottom:1px dashed #475569; padding-bottom:10px; font-weight:400;"></h4>
+        <input type="hidden" id="journalTaskId">
+        <textarea id="journalInputText" style="width:100%; min-height:200px; padding:15px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff;" placeholder="พิมพ์บันทึกผลลัพธ์..."></textarea>
+        <div class="modal-actions" style="margin-top:20px;">
+            <button class="btn-cancel" style="background:#334155; color:#fff;" onclick="window.closeJournalModal()">ปิด</button>
+            <button class="btn-save" onclick="window.saveJournal()">💾 บันทึก</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Manage Project Tabs -->
+<div class="modal-overlay" id="rmManageModal">
+    <div class="modal-content">
+        <h3 style="color:#00b4d8; margin-bottom:15px;">⚙️ จัดการหัวข้อ Project</h3>
+        <div id="rmCategoryList" style="max-height:320px; overflow-y:auto; margin-bottom:15px;"></div>
+        <button class="btn-cancel" style="width:100%; border:1px dashed #00b4d8; color:#0284c7; background:#f0f9ff; font-weight:500;" onclick="window.addRmCategoryRow()">+ เพิ่มหัวข้อ Project ใหม่</button>
+        <div class="modal-actions" style="margin-top:20px;">
+            <button class="btn-cancel" onclick="window.closeRmManageModal()">ยกเลิก</button>
+            <button class="btn-save" onclick="window.saveRmCategories()">💾 บันทึก</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.ensureSafeData = function(data) {
+        if (!data) data = {};
+        if (!data.gantt) data.gantt = {};
+        if (!Array.isArray(data.gantt.tasks)) data.gantt.tasks = [];
+        if (!Array.isArray(data.gantt.groupOrder)) data.gantt.groupOrder = [];
+        if (!data.roadmap) data.roadmap = {};
+        if (!Array.isArray(data.roadmap.categories) || data.roadmap.categories.length === 0) {
+            data.roadmap.categories = [
+                { id: 'rm_cat1', name: 'การเงิน' },
+                { id: 'rm_cat2', name: 'การงาน' },
+                { id: 'rm_cat3', name: 'สุขภาพ' },
+                { id: 'rm_cat4', name: 'การเรียน' },
+                { id: 'rm_cat5', name: 'อื่นๆ' }
+            ];
+        }
+        data.gantt.tasks.forEach(t => {
+            if (!Array.isArray(t.subTasks)) t.subTasks = [];
+            if (t.expectedOutcome === undefined) t.expectedOutcome = "";
+            if (t.actualStartDate === undefined) t.actualStartDate = "";
+            if (t.actualEndDate === undefined) t.actualEndDate = "";
+            if (t.showOnDashboard === undefined) t.showOnDashboard = false;
+            if (!t.rmCategoryId) t.rmCategoryId = data.roadmap.categories[0].id;
+            t.subTasks.forEach(st => {
+                if (!st.status) st.status = 'todo';
+                if (st.expectedOutcome === undefined) st.expectedOutcome = "";
+                if (st.startDate === undefined) st.startDate = "";
+                if (st.endDate === undefined) st.endDate = "";
+                if (st.completedAt === undefined) st.completedAt = "";
+                if (st.showOnDashboard === undefined) st.showOnDashboard = false;
+            });
+        });
+        return data;
+    };
+
+    window.dbData = window.ensureSafeData({});
+    window.currentGanttScale = '1m';
+    window.ganttBaseDate = new Date();
+    window.currentSubTasks = [];
+    window.currentRmCategory = 'rm_cat1';
+    window.tempRmCategories = [];
+    window.saveToFirebase = function(){};
+    window.allowDrop = function(e){ e.preventDefault(); };
+
+    window.getSubStatusMeta = function(status) {
+        if (status === 'done') {
+            return { color: '#10b981', textColor: '#ffffff', label: 'Done', pillClass: 'st-pill-done' };
+        }
+        if (status === 'doing') {
+            return { color: '#3b82f6', textColor: '#ffffff', label: 'Doing', pillClass: 'st-pill-doing' };
+        }
+        return { color: '#f59e0b', textColor: '#050505', label: 'To Do', pillClass: 'st-pill-todo' };
+    };
+
+    window.formatDateThShort = function(isoDate) {
+        if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+        const parts = isoDate.split('-');
+        const mNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        const d = parseInt(parts[2], 10);
+        const m = mNames[parseInt(parts[1], 10) - 1] || parts[1];
+        const y = String(parseInt(parts[0], 10) + 543).slice(-2);
+        return `${d} ${m} ${y}`;
+    };
+
+    window.formatSubDateRange = function(st) {
+        if (!st || (!st.startDate && !st.endDate)) return '';
+        const s = st.startDate ? window.formatDateThShort(st.startDate) : '';
+        const e = st.endDate ? window.formatDateThShort(st.endDate) : '';
+        if (s && e && s !== e) return `📅 ${s} - ${e}`;
+        return `📅 ${s || e}`;
+    };
+
+    document.addEventListener("DOMContentLoaded", function() {
+        document.getElementById('loading').style.display = 'none';
+        window.renderProjectTabs();
+        window.renderGantt();
+    });
+
+    // ==========================================
+    // PROJECT TABS MANAGEMENT
+    // ==========================================
+    window.renderProjectTabs = function() {
+        const cats = window.dbData.roadmap.categories || [];
+        if (cats.length > 0 && !cats.find(c => c.id === window.currentRmCategory)) {
+            window.currentRmCategory = cats[0].id;
+        }
+        let html = cats.map(cat => `
+            <button class="local-tab-btn ${window.currentRmCategory === cat.id ? 'active' : ''}" onclick="window.switchRmCategory('${cat.id}')">
+                ${cat.name}
+            </button>
+        `).join('');
+        html += `<button class="btn-add-project" onclick="window.quickAddProject()">+ เพิ่ม Project</button>`;
+        html += `<button class="local-tab-btn" title="จัดการชื่อ Project" onclick="window.openRmManageModal()">⚙️</button>`;
+        const el = document.getElementById('ganttLocalTabs');
+        if (el) el.innerHTML = html;
+    };
+
+    window.switchRmCategory = function(catId) {
+        window.currentRmCategory = catId;
+        window.renderProjectTabs();
+        window.renderGantt();
+    };
+
+    window.quickAddProject = function() {
+        const name = prompt("ระบุชื่อ Project ใหม่:");
+        if (name && name.trim()) {
+            const newId = 'rm_cat_' + Date.now();
+            window.dbData.roadmap.categories.push({ id: newId, name: name.trim() });
+            window.currentRmCategory = newId;
+            window.saveToFirebase();
+            window.renderProjectTabs();
+            window.renderGantt();
+        }
+    };
+
+    window.openRmManageModal = function() {
+        window.tempRmCategories = JSON.parse(JSON.stringify(window.dbData.roadmap.categories));
+        window.renderRmCategoryManager();
+        document.getElementById('rmManageModal').style.display = 'flex';
+    };
+
+    window.renderRmCategoryManager = function() {
+        document.getElementById('rmCategoryList').innerHTML = window.tempRmCategories.map((cat, idx) => `
+            <div style="display:flex; gap:10px; margin-bottom:10px;">
+                <input type="text" style="flex:1; padding:8px; border-radius:6px; border:1px solid #cbd5e1;" value="${cat.name}" onchange="window.updateTempRmCategory(${idx}, this.value)">
+                <button class="btn-cancel" style="background:#fff0f3; color:#ef233c;" onclick="window.removeTempRmCategory(${idx})">🗑️</button>
+            </div>
+        `).join('');
+    };
+
+    window.updateTempRmCategory = function(idx, val) { window.tempRmCategories[idx].name = val; };
+    window.removeTempRmCategory = function(idx) {
+        if (window.tempRmCategories.length <= 1) return alert('ต้องมีอย่างน้อย 1 Project');
+        window.tempRmCategories.splice(idx, 1);
+        window.renderRmCategoryManager();
+    };
+    window.addRmCategoryRow = function() {
+        window.tempRmCategories.push({ id: 'rm_cat_' + Date.now(), name: 'Project ใหม่' });
+        window.renderRmCategoryManager();
+    };
+    window.closeRmManageModal = function() { document.getElementById('rmManageModal').style.display = 'none'; };
+    window.saveRmCategories = function() {
+        window.tempRmCategories = window.tempRmCategories.filter(c => c.name.trim() !== '');
+        if (window.tempRmCategories.length === 0) return alert('ต้องมีอย่างน้อย 1 Project');
+        window.dbData.roadmap.categories = window.tempRmCategories;
+        if (!window.dbData.roadmap.categories.find(c => c.id === window.currentRmCategory)) {
+            window.currentRmCategory = window.dbData.roadmap.categories[0].id;
+        }
+        window.saveToFirebase();
+        window.closeRmManageModal();
+        window.renderProjectTabs();
+        window.renderGantt();
+    };
+
+    // ==========================================
+    // SCALE & NAVIGATION
+    // ==========================================
+    window.setGanttScale = function(scale) {
+        window.currentGanttScale = scale;
+        window.ganttBaseDate = new Date();
+        if (scale === '1y') window.ganttBaseDate.setMonth(0);
+        window.renderGantt();
+    };
+
+    window.changeGanttOffset = function(dir) {
+        if (window.currentGanttScale === '1y') window.ganttBaseDate.setFullYear(window.ganttBaseDate.getFullYear() + dir);
+        else if (window.currentGanttScale === '3m') window.ganttBaseDate.setMonth(window.ganttBaseDate.getMonth() + (dir * 3));
+        else window.ganttBaseDate.setMonth(window.ganttBaseDate.getMonth() + dir);
+        window.renderGantt();
+    };
+
+    window.toggleMainTaskDashboard = function(taskId, checked) {
+        const task = window.dbData.gantt.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        task.showOnDashboard = !!checked;
+        window.saveToFirebase();
+        window.renderGantt();
+    };
+
+    window.toggleSubTaskDashboard = function(taskId, subTaskId, checked) {
+        const task = window.dbData.gantt.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const st = (task.subTasks || []).find(s => s.id === subTaskId);
+        if (!st) return;
+        st.showOnDashboard = !!checked;
+        window.saveToFirebase();
+        window.renderGantt();
+    };
+
+    // ==========================================
+    // RENDER GANTT TABLE
+    // ==========================================
+    window.renderGantt = function() {
+        const container = document.getElementById('ganttContainer');
+        if (!container) return;
+
+        document.querySelectorAll('.rm-scale-btn').forEach(b => b.classList.remove('active'));
+        if (document.getElementById('btn-gantt-' + window.currentGanttScale)) {
+            document.getElementById('btn-gantt-' + window.currentGanttScale).classList.add('active');
+        }
+
+        let baseYear = window.ganttBaseDate.getFullYear();
+        let baseMonth = window.ganttBaseDate.getMonth();
+        const mNamesTh = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+        const mNamesEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+        let startDate, endDate, topHeaders = [], bottomHeaders = [];
+        if (window.currentGanttScale === '1y') {
+            document.getElementById('ganttNavLabel').innerText = `ปี ${baseYear}`;
+            startDate = new Date(baseYear, 0, 1, 0, 0, 0);
+            endDate = new Date(baseYear, 11, 31, 23, 59, 59);
+            topHeaders = [
+                { label: 'Q1', weight: 3 },
+                { label: 'Q2', weight: 3 },
+                { label: 'Q3', weight: 3 },
+                { label: 'Q4', weight: 3 }
+            ];
+            for (let i = 0; i < 12; i++) bottomHeaders.push({ label: mNamesEn[i], weight: 1 });
+        } else if (window.currentGanttScale === '1m') {
+            document.getElementById('ganttNavLabel').innerText = `${mNamesTh[baseMonth]} ${baseYear}`;
+            startDate = new Date(baseYear, baseMonth, 1);
+            endDate = new Date(baseYear, baseMonth + 1, 0, 23, 59, 59);
+            let daysInM = endDate.getDate();
+            topHeaders = [
+                { label: 'สัปดาห์ 1', weight: 7 },
+                { label: 'สัปดาห์ 2', weight: 7 },
+                { label: 'สัปดาห์ 3', weight: 7 },
+                { label: 'สัปดาห์ 4', weight: daysInM - 21 }
+            ];
+            for (let i = 1; i <= daysInM; i++) bottomHeaders.push({ label: i, weight: 1 });
+        } else {
+            document.getElementById('ganttNavLabel').innerText = `${mNamesTh[baseMonth]} - ${mNamesTh[(baseMonth + 2) % 12]} ${baseYear + Math.floor((baseMonth + 2) / 12)}`;
+            startDate = new Date(baseYear, baseMonth, 1);
+            endDate = new Date(baseYear, baseMonth + 3, 0, 23, 59, 59);
+            for (let i = 0; i < 3; i++) {
+                let m = (baseMonth + i) % 12;
+                let y = baseYear + Math.floor((baseMonth + i) / 12);
+                let daysInM = new Date(y, m + 1, 0).getDate();
+                topHeaders.push({ label: `${mNamesTh[m]} ${y}`, weight: daysInM });
+                bottomHeaders.push({ label: 'W1', weight: 7 }, { label: 'W2', weight: 7 }, { label: 'W3', weight: 7 }, { label: 'W4', weight: daysInM - 21 });
+            }
+        }
+
+        const totalMs = endDate.getTime() - startDate.getTime();
+        let totalTopW = topHeaders.reduce((s, h) => s + h.weight, 0);
+        let totalBotW = bottomHeaders.reduce((s, h) => s + h.weight, 0);
+
+        let topHtml = topHeaders.map(h => `<div class="rm-q" style="width:${(h.weight / totalTopW) * 100}%; border-right:1px solid #334155; flex-shrink:0; overflow:hidden;">${h.label}</div>`).join('');
+        let botHtml = bottomHeaders.map(h => `<div class="rm-m" style="width:${(h.weight / totalBotW) * 100}%; border-right:1px solid #1e293b; flex-shrink:0; overflow:hidden;">${h.label}</div>`).join('');
+
+        let bgLinesHtml = '';
+        let currentW = 0;
+        bottomHeaders.forEach(h => {
+            currentW += h.weight;
+            let leftP = (currentW / totalBotW) * 100;
+            if (leftP < 100) bgLinesHtml += `<div style="position:absolute; left:${leftP}%; top:0; bottom:0; width:1px; background:#1e293b;"></div>`;
+        });
+
+        let displayTasks = (window.dbData.gantt.tasks || []).filter(t => t.rmCategoryId === window.currentRmCategory);
+        displayTasks = displayTasks.filter(t => {
+            const taskMatch = new Date(t.endDate).getTime() >= startDate.getTime() && new Date(t.startDate).getTime() <= endDate.getTime();
+            const subMatch = (t.subTasks || []).some(st => {
+                if (!st.startDate && !st.endDate) return false;
+                const s = st.startDate ? new Date(st.startDate).setHours(0, 0, 0, 0) : new Date(st.endDate).setHours(0, 0, 0, 0);
+                const e = st.endDate ? new Date(st.endDate).setHours(23, 59, 59, 999) : new Date(st.startDate).setHours(23, 59, 59, 999);
+                return e >= startDate.getTime() && s <= endDate.getTime();
+            });
+            return taskMatch || subMatch;
+        });
+        displayTasks.sort((a, b) => {
+            if ((a.orderIdx || 0) !== (b.orderIdx || 0)) return (a.orderIdx || 0) - (b.orderIdx || 0);
+            return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+        });
+
+        let gridMinW = window.currentGanttScale === '3m' ? '1900px' : (window.currentGanttScale === '1y' ? '1300px' : '1200px');
+        const leftColWidth = '530px';
+
+        let html = `
+        <div style="width:100%; overflow-x:auto; padding-bottom:20px;">
+            <div class="rm-grid" style="min-width:${gridMinW}; width:100%;">
+                <!-- Header Row -->
+                <div style="display:flex; width:100%; border-bottom:1px solid #334155; background:#1e293b;">
+                    <div style="width:${leftColWidth}; border-right:1px solid #334155; flex-shrink:0; padding:0 12px; display:flex; align-items:center; color:#e2e8f0; font-size:0.85rem; font-weight:600; gap:8px;">
+                        <div style="flex:2.4;">📝 งาน, วันที่ & 🎯 ผลที่จะได้รับ</div>
+                        <div style="flex:1; color:#fef08a;">👤 ผู้รับผิดชอบ</div>
+                        <div style="width:155px; text-align:right;">Dash / จัดการ</div>
+                    </div>
+                    <div style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+                        <div style="display:flex; height:38px; border-bottom:1px solid #334155; width:100%;">${topHtml}</div>
+                        <div style="display:flex; height:30px; width:100%;">${botHtml}</div>
+                    </div>
+                </div>`;
+
+        if (displayTasks.length === 0) {
+            html += `
+            <div style="padding:50px; text-align:center; color:#64748b;">
+                ยังไม่มีรายการแผนงานใน Project นี้สำหรับช่วงเวลานี้<br><br>
+                <button class="btn-save" onclick="window.openGanttModal()">+ เพิ่มแผนงานใหม่</button>
+            </div>`;
+        } else {
+            displayTasks.forEach(task => {
+                let sTime = new Date(task.startDate).setHours(0, 0, 0, 0);
+                let eTime = new Date(task.endDate).setHours(23, 59, 59, 999);
+                let leftP = Math.max(0, ((sTime - startDate.getTime()) / totalMs) * 100);
+                let rightP = Math.min(100, ((eTime - startDate.getTime()) / totalMs) * 100);
+                let widthP = rightP - leftP;
+                if (widthP < 1.5 && leftP <= 98.5) widthP = 1.5;
+                else if (widthP < 1.5) widthP = 100 - leftP;
+
+                let pFill = `<div class="rm-progress-bg" style="width:${task.progress || 0}%;"></div>`;
+                let pText = task.progress ? `<span style="font-size:0.65rem; margin-left:5px; background:rgba(0,0,0,0.55); padding:0px 5px; border-radius:8px; z-index:5; color:#fff;">${task.progress}%</span>` : '';
+
+                let plannedBarHtml = `
+                <div class="rm-task-card" title="แผน: ${task.startDate} ถึง ${task.endDate}${task.expectedOutcome ? ' | ผลที่จะได้รับ: ' + task.expectedOutcome : ''}" style="top:8px; left:${leftP}%; width:${widthP}%; height:22px; padding:2px 8px; background:${task.color || '#00b4d8'}; border-left:4px solid #fff;" onclick="window.openGanttModal('${task.id}')">
+                    ${pFill}
+                    <div style="flex:1; overflow:hidden; font-size:0.75rem; color:#fff; z-index:5; white-space:nowrap;">แผน: ${task.title}</div>
+                    ${pText}
+                </div>`;
+
+                let actualBarHtml = '';
+                if (task.actualStartDate && task.actualEndDate) {
+                    let aStart = new Date(task.actualStartDate).setHours(0, 0, 0, 0);
+                    let aEnd = new Date(task.actualEndDate).setHours(23, 59, 59, 999);
+                    let aLeft = Math.max(0, ((aStart - startDate.getTime()) / totalMs) * 100);
+                    let aRight = Math.min(100, ((aEnd - startDate.getTime()) / totalMs) * 100);
+                    let aWidth = aRight - aLeft;
+                    if (aWidth < 1.5 && aLeft <= 98.5) aWidth = 1.5;
+                    else if (aWidth < 1.5) aWidth = 100 - aLeft;
+
+                    actualBarHtml = `
+                    <div class="rm-task-card" title="ทำจริง: ${task.actualStartDate} ถึง ${task.actualEndDate}" style="top:34px; left:${aLeft}%; width:${aWidth}%; height:18px; padding:1px 8px; background:#10b981; border-left:4px solid #ecfdf5;" onclick="window.openGanttModal('${task.id}')">
+                        <div style="flex:1; overflow:hidden; font-size:0.7rem; color:#fff; z-index:5; white-space:nowrap;">ทำจริง (${task.actualEndDate})</div>
+                    </div>`;
+                }
+
+                const subAssignees = [...new Set((task.subTasks || []).map(st => (st.assignee || '').trim()).filter(Boolean))];
+                const mainAssigneeDisplay = subAssignees.length > 0 ? subAssignees.join(', ') : (task.keyContact || '-');
+
+                let subTasksRowHtml = '';
+                if (task.subTasks && task.subTasks.length > 0) {
+                    const leftSubItemsHtml = task.subTasks.map(st => {
+                        const subDateStr = window.formatSubDateRange(st);
+                        const statusMeta = window.getSubStatusMeta(st.status);
+                        return `
+                        <div style="display:flex; font-size:0.78rem; color:#cbd5e1; align-items:flex-start; gap:8px; min-height:48px;">
+                            <div style="flex:2.4; min-width:0;">
+                                <div style="overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">
+                                    <span style="${st.status === 'done' ? 'text-decoration:line-through; opacity:0.6;' : ''}">• ${st.text}</span>
+                                    <span class="st-pill ${statusMeta.pillClass}">${statusMeta.label}</span>
+                                </div>
+                                ${subDateStr ? `<div class="subdate-badge">${subDateStr}</div>` : ''}
+                                ${st.expectedOutcome ? `<div class="outcome-badge" title="ผลที่จะได้รับ: ${st.expectedOutcome}">🎯 ${st.expectedOutcome}</div>` : ''}
+                            </div>
+                            <div style="flex:1; color:#fef08a; font-size:0.74rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-top:1px;">${st.assignee || '-'}</div>
+                            <div style="width:155px; display:flex; justify-content:flex-end;">
+                                <label class="dash-check-label" title="ติ๊กเพื่อส่งงานย่อยนี้ขึ้นหน้า Gantt Dashboard รวม">
+                                    <input type="checkbox" ${st.showOnDashboard ? 'checked' : ''} onchange="window.toggleSubTaskDashboard('${task.id}', '${st.id}', this.checked)"> Dash
+                                </label>
+                            </div>
+                        </div>`;
+                    }).join('');
+
+                    const rightSubBarsHtml = task.subTasks.map(st => {
+                        const stStartStr = st.startDate || st.endDate || task.startDate;
+                        const stEndStr = st.endDate || st.startDate || task.endDate;
+                        const stS = stStartStr ? new Date(stStartStr).setHours(0, 0, 0, 0) : startDate.getTime();
+                        const stE = stEndStr ? new Date(stEndStr).setHours(23, 59, 59, 999) : endDate.getTime();
+
+                        let stLeftP = Math.max(0, ((stS - startDate.getTime()) / totalMs) * 100);
+                        let stRightP = Math.min(100, ((stE - startDate.getTime()) / totalMs) * 100);
+                        let stWidthP = stRightP - stLeftP;
+                        if (stWidthP < 1.5 && stLeftP <= 98.5) stWidthP = 1.5;
+                        else if (stWidthP < 1.5) stWidthP = 100 - stLeftP;
+
+                        const statusMeta = window.getSubStatusMeta(st.status);
+
+                        const dateTooltip = (st.startDate || st.endDate)
+                            ? `${st.startDate || '-'} ถึง ${st.endDate || st.startDate || '-'}`
+                            : `ตามงานหลัก (${task.startDate || '-'} ถึง ${task.endDate || '-'})`;
+
+                        return `
+                        <div style="position:relative; height:48px; width:100%;">
+                            <div class="rm-subtask-bar" title="[${statusMeta.label}] ${st.text} (${dateTooltip})${st.expectedOutcome ? ' | ผลที่จะได้รับ: ' + st.expectedOutcome : ''}" style="top:12px; left:${stLeftP}%; width:${stWidthP}%; height:22px; background:${statusMeta.color}; border-left:3px solid rgba(255,255,255,0.9);" onclick="window.openGanttModal('${task.id}')">
+                                <div style="flex:1; overflow:hidden; font-size:0.72rem; font-weight:500; color:${statusMeta.textColor}; white-space:nowrap; text-overflow:ellipsis;">${st.text}</div>
+                            </div>
+                        </div>`;
+                    }).join('');
+
+                    subTasksRowHtml = `
+                    <div style="display:flex; width:100%; border-bottom:1px dashed #263042; background:rgba(255,255,255,0.015);">
+                        <div style="width:${leftColWidth}; border-right:1px solid #334155; flex-shrink:0; padding:6px 12px 10px 26px; display:flex; flex-direction:column; gap:8px;">
+                            ${leftSubItemsHtml}
+                        </div>
+                        <div style="flex:1; position:relative; padding:6px 0 10px; display:flex; flex-direction:column; gap:8px;">
+                            <div style="position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;">${bgLinesHtml}</div>
+                            ${rightSubBarsHtml}
+                        </div>
+                    </div>`;
+                }
+
+                html += `
+                <div style="display:flex; width:100%; ${subTasksRowHtml ? '' : 'border-bottom:1px dashed #263042;'} transition:background 0.2s;" onmouseover="this.style.background='#111827'" onmouseout="this.style.background='transparent'">
+                    <div style="width:${leftColWidth}; border-right:1px solid #334155; flex-shrink:0; padding:10px 12px; display:flex; align-items:center; font-size:0.86rem; gap:8px;">
+                        <div style="flex:2.4; min-width:0; cursor:pointer;" onclick="window.openGanttModal('${task.id}')">
+                            <div style="color:${task.color || '#38bdf8'}; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">📌 ${task.title}</div>
+                            ${task.expectedOutcome ? `<div class="outcome-badge" title="ผลที่จะได้รับ: ${task.expectedOutcome}">🎯 ผลที่จะได้รับ: ${task.expectedOutcome}</div>` : ''}
+                        </div>
+                        <div style="flex:1; color:#fef08a; font-size:0.78rem; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;" title="${mainAssigneeDisplay}">${mainAssigneeDisplay}</div>
+                        <div style="display:flex; gap:4px; width:155px; justify-content:flex-end; align-items:center;">
+                            <label class="dash-check-label" title="ติ๊กเพื่อส่งงานหลักนี้ขึ้นหน้า Gantt Dashboard รวม">
+                                <input type="checkbox" ${task.showOnDashboard ? 'checked' : ''} onchange="window.toggleMainTaskDashboard('${task.id}', this.checked)"> Dash
+                            </label>
+                            <button class="task-action-btn" onclick="window.moveTaskOrder('${task.id}', -1)">▲</button>
+                            <button class="task-action-btn" onclick="window.moveTaskOrder('${task.id}', 1)">▼</button>
+                            <button class="task-action-btn primary" onclick="window.openGanttModal('${task.id}')">✏️</button>
+                            <button class="task-action-btn" style="filter:grayscale(${task.journalText ? '0' : '100%'});" onclick="window.openJournalModal('${task.id}')">📓</button>
+                        </div>
+                    </div>
+                    <div style="flex:1; position:relative; min-height:60px;">
+                        <div style="position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none;">${bgLinesHtml}</div>
+                        ${plannedBarHtml}${actualBarHtml}
+                    </div>
+                </div>
+                ${subTasksRowHtml}`;
+            });
+        }
+
+        html += `</div></div>`;
+        container.innerHTML = html;
+    };
+
+    // ==========================================
+    // TASK ORDERING & MODAL CRUD
+    // ==========================================
+    window.moveTaskOrder = function(taskId, direction) {
+        const task = window.dbData.gantt.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        let siblings = window.dbData.gantt.tasks
+            .filter(t => t.rmCategoryId === task.rmCategoryId)
+            .sort((a, b) => {
+                if ((a.orderIdx || 0) !== (b.orderIdx || 0)) return (a.orderIdx || 0) - (b.orderIdx || 0);
+                return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+            });
+
+        siblings.forEach((t, i) => t.orderIdx = i * 10);
+        const idx = siblings.findIndex(t => t.id === taskId);
+        if (idx === -1) return;
+
+        const newIdx = idx + direction;
+        if (newIdx >= 0 && newIdx < siblings.length) {
+            const temp = siblings[idx].orderIdx;
+            siblings[idx].orderIdx = siblings[newIdx].orderIdx;
+            siblings[newIdx].orderIdx = temp;
+            window.saveToFirebase();
+            window.renderGantt();
+        }
+    };
+
+    window.openGanttModal = function(id = null) {
+        document.getElementById('ganttRmCategory').innerHTML = window.dbData.roadmap.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('ganttEditId').value = id || '';
+        document.getElementById('btnDelGantt').style.display = id ? 'block' : 'none';
+        document.getElementById('ganttModalTitle').innerText = id ? '✏️ แก้ไขแผนงาน' : '➕ เพิ่มแผนงานใหม่';
+
+        const task = (id && window.dbData.gantt.tasks) ? window.dbData.gantt.tasks.find(x => x.id === id) : {};
+        document.getElementById('ganttTitle').value = task.title || '';
+        document.getElementById('ganttExpectedOutcome').value = task.expectedOutcome || '';
+        document.getElementById('ganttStartDate').value = task.startDate || '';
+        document.getElementById('ganttEndDate').value = task.endDate || '';
+        document.getElementById('ganttActualStart').value = task.actualStartDate || '';
+        document.getElementById('ganttActualEnd').value = task.actualEndDate || '';
+        document.getElementById('ganttColor').value = task.color || '#00b4d8';
+        document.getElementById('ganttRmCategory').value = task.rmCategoryId || window.currentRmCategory;
+
+        document.getElementById('newSubTaskStartDate').value = task.startDate || '';
+        document.getElementById('newSubTaskEndDate').value = task.endDate || task.startDate || '';
+
+        window.currentSubTasks = task.subTasks ? JSON.parse(JSON.stringify(task.subTasks)) : [];
+        document.getElementById('ganttProgress').value = task.progress || 0;
+
+        window.renderSubTasks();
+        document.getElementById('ganttModal').style.display = 'flex';
+    };
+
+    window.closeGanttModal = function() { document.getElementById('ganttModal').style.display = 'none'; };
+
+    window.saveGanttTask = function() {
+        const title = document.getElementById('ganttTitle').value.trim() || 'ไม่มีชื่องาน';
+        const expectedOutcome = document.getElementById('ganttExpectedOutcome').value.trim();
+        let start = document.getElementById('ganttStartDate').value;
+        let end = document.getElementById('ganttEndDate').value;
+        let actualStartDate = document.getElementById('ganttActualStart').value;
+        let actualEndDate = document.getElementById('ganttActualEnd').value;
+        const rmCategoryId = document.getElementById('ganttRmCategory').value;
+
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (!start) start = todayStr;
+        if (!end) end = start;
+        if (new Date(end) < new Date(start)) end = start;
+
+        const color = document.getElementById('ganttColor').value;
+        const id = document.getElementById('ganttEditId').value;
+        const subTasks = JSON.parse(JSON.stringify(window.currentSubTasks));
+
+        let progress = parseInt(document.getElementById('ganttProgress').value) || 0;
+        if (subTasks.length > 0) {
+            const doneCount = subTasks.filter(st => st.status === 'done').length;
+            progress = Math.round((doneCount / subTasks.length) * 100);
+        }
+
+        if (id) {
+            const t = window.dbData.gantt.tasks.find(x => x.id === id);
+            if (t) {
+                Object.assign(t, {
+                    group: t.group || 'ทั่วไป',
+                    title,
+                    expectedOutcome,
+                    sprint: '',
+                    keyContact: '',
+                    startDate: start,
+                    endDate: end,
+                    actualStartDate,
+                    actualEndDate,
+                    color,
+                    subTasks,
+                    rmCategoryId,
+                    progress
+                });
+                if (!actualStartDate && !actualEndDate) window.recalcActualDates(t);
+            }
+        } else {
+            const newOrderIdx = window.dbData.gantt.tasks.length > 0 ? Math.max(...window.dbData.gantt.tasks.map(t => t.orderIdx || 0)) + 10 : 10;
+            const newTask = {
+                id: 'g_' + Date.now(),
+                group: 'ทั่วไป',
+                title,
+                expectedOutcome,
+                sprint: '',
+                keyContact: '',
+                startDate: start,
+                endDate: end,
+                actualStartDate,
+                actualEndDate,
+                color,
+                subTasks,
+                rmCategoryId,
+                progress,
+                journalText: '',
+                orderIdx: newOrderIdx,
+                showOnDashboard: false,
+                dashPriority: 0
+            };
+            if (!actualStartDate && !actualEndDate) window.recalcActualDates(newTask);
+            window.dbData.gantt.tasks.push(newTask);
+        }
+
+        window.saveToFirebase();
+        window.closeGanttModal();
+        window.renderGantt();
+    };
+
+    window.deleteGanttTask = function() {
+        const id = document.getElementById('ganttEditId').value;
+        if (confirm('ลบแผนงานนี้ทิ้งอย่างถาวร?')) {
+            window.dbData.gantt.tasks = window.dbData.gantt.tasks.filter(x => x.id !== id);
+            window.saveToFirebase();
+            window.closeGanttModal();
+            window.renderGantt();
+        }
+    };
+
+    // ==========================================
+    // SUB-TASKS KANBAN INSIDE MODAL
+    // ==========================================
+    window.updateModalProgress = function() {
+        const progInput = document.getElementById('ganttProgress');
+        if (!progInput) return;
+        if (window.currentSubTasks.length > 0) {
+            const doneCount = window.currentSubTasks.filter(st => st.status === 'done').length;
+            progInput.value = Math.round((doneCount / window.currentSubTasks.length) * 100);
+            progInput.readOnly = true;
+            progInput.style.backgroundColor = '#f1f5f9';
+        } else {
+            progInput.readOnly = false;
+            progInput.style.backgroundColor = '#fff';
+        }
+    };
+
+    window.toggleModalSubTaskDash = function(stId, checked) {
+        const st = window.currentSubTasks.find(x => x.id === stId);
+        if (st) st.showOnDashboard = !!checked;
+    };
+
+    window.renderSubTasks = function() {
+        const board = document.getElementById('subTaskKanban');
+        const cols = [
+            { id: 'todo', title: '📥 รับมอบ (To Do)', class: 'st-todo' },
+            { id: 'doing', title: '⏳ กำลังทำ (Doing)', class: 'st-doing' },
+            { id: 'done', title: '✅ เสร็จสิ้น (Done)', class: 'st-done' }
+        ];
+        board.innerHTML = cols.map(c => `
+            <div class="st-col" ondrop="window.dropST(event, '${c.id}')" ondragover="window.allowDrop(event)">
+                <div class="st-col-title">${c.title}</div>
+                <div style="flex:1; display:flex; flex-direction:column; gap:8px;">
+                    ${window.currentSubTasks.filter(st => st.status === c.id).map(st => {
+                        const subDateStr = window.formatSubDateRange(st);
+                        return `
+                        <div class="st-card ${c.class}" draggable="true" ondragstart="window.dragST(event, '${st.id}')" ondrop="window.dropSTOnCard(event, '${st.id}', '${c.id}')" ondragover="window.allowDrop(event)">
+                            <div style="flex:1;">
+                                <div style="font-weight:500; margin-bottom:3px; color:#1e293b; ${st.status === 'done' ? 'text-decoration:line-through; opacity:0.7;' : ''}">${st.text}</div>
+                                ${subDateStr ? `<div style="font-size:0.74rem; color:#2563eb; margin-bottom:3px; font-weight:500;">${subDateStr}</div>` : ''}
+                                ${st.expectedOutcome ? `<div style="font-size:0.75rem; color:#059669; margin-bottom:4px;">🎯 ${st.expectedOutcome}</div>` : ''}
+                                <div style="font-size:0.75rem; color:#64748b; display:flex; gap:8px; flex-wrap:wrap;">
+                                    ${st.assignee ? `<span>👤 ${st.assignee}</span>` : ''}
+                                    ${st.status === 'done' && st.completedAt ? `<span style="color:#10b981; font-weight:500;">✅ เสร็จ ${st.completedAt}</span>` : ''}
+                                </div>
+                                <label style="display:inline-flex; align-items:center; gap:4px; font-size:0.72rem; color:#0284c7; margin-top:6px; cursor:pointer;">
+                                    <input type="checkbox" style="width:auto;" ${st.showOnDashboard ? 'checked' : ''} onchange="window.toggleModalSubTaskDash('${st.id}', this.checked)"> ขึ้นหน้า Dashboard
+                                </label>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:4px;">
+                                <button class="st-del-btn" style="color:#3b82f6;" onclick="window.editST('${st.id}')">✏️</button>
+                                <button class="st-del-btn" style="color:#ef233c;" onclick="window.deleteST('${st.id}')">✕</button>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>
+        `).join('');
+        window.updateModalProgress();
+    };
+
+    window.addSubTask = function() {
+        const val = document.getElementById('newSubTaskInput').value.trim();
+        const outcomeVal = document.getElementById('newSubTaskOutcome').value.trim();
+        const assigneeVal = document.getElementById('newSubTaskAssignee').value.trim();
+        let startVal = document.getElementById('newSubTaskStartDate').value;
+        let endVal = document.getElementById('newSubTaskEndDate').value;
+        const showDash = document.getElementById('newSubTaskDashboard').checked;
+
+        if (!val) return alert('กรุณากรอกชื่อกิจกรรมย่อย');
+        if (startVal && !endVal) endVal = startVal;
+        if (!startVal && endVal) startVal = endVal;
+        if (startVal && endVal && new Date(endVal) < new Date(startVal)) endVal = startVal;
+
+        window.currentSubTasks.push({
+            id: 'st_' + Date.now(),
+            text: val,
+            expectedOutcome: outcomeVal,
+            assignee: assigneeVal,
+            startDate: startVal || '',
+            endDate: endVal || '',
+            status: 'todo',
+            showOnDashboard: showDash,
+            dashPriority: 0
+        });
+        document.getElementById('newSubTaskInput').value = '';
+        document.getElementById('newSubTaskOutcome').value = '';
+        document.getElementById('newSubTaskAssignee').value = '';
+        document.getElementById('newSubTaskDashboard').checked = false;
+        window.renderSubTasks();
+    };
+
+    window.editST = function(id) {
+        const st = window.currentSubTasks.find(x => x.id === id);
+        if (st) {
+            const newText = prompt("แก้ไขชื่อกิจกรรมย่อย:", st.text);
+            if (newText !== null && newText.trim() !== '') {
+                st.text = newText.trim();
+                const newOutcome = prompt("แก้ไขผลที่จะได้รับ (เว้นว่างได้):", st.expectedOutcome || "");
+                if (newOutcome !== null) st.expectedOutcome = newOutcome.trim();
+                const newAssignee = prompt("แก้ไขผู้รับผิดชอบ (เว้นว่างได้):", st.assignee || "");
+                if (newAssignee !== null) st.assignee = newAssignee.trim();
+
+                const newStart = prompt("แก้ไขวันที่เริ่มกิจกรรมย่อย (YYYY-MM-DD หรือเว้นว่าง):", st.startDate || "");
+                if (newStart !== null) {
+                    const trimmedStart = newStart.trim();
+                    st.startDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmedStart) ? trimmedStart : '';
+                }
+                const newEnd = prompt("แก้ไขวันที่สิ้นสุดกิจกรรมย่อย (YYYY-MM-DD หรือเว้นว่าง):", st.endDate || st.startDate || "");
+                if (newEnd !== null) {
+                    const trimmedEnd = newEnd.trim();
+                    st.endDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmedEnd) ? trimmedEnd : st.startDate;
+                }
+
+                if (st.status === 'done') {
+                    const newDate = prompt("แก้ไขวันที่เสร็จจริง (รูปแบบ YYYY-MM-DD เช่น 2026-12-14):", st.completedAt || "");
+                    if (newDate !== null && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) {
+                        st.completedAt = newDate.trim();
+                    }
+                }
+
+                const editId = document.getElementById('ganttEditId').value;
+                if (editId) {
+                    const task = window.dbData.gantt.tasks.find(x => x.id === editId);
+                    if (task) {
+                        task.subTasks = JSON.parse(JSON.stringify(window.currentSubTasks));
+                        window.recalcActualDates(task);
+                    }
+                }
+                window.renderSubTasks();
+            }
+        }
+    };
+
+    window.deleteST = function(id) {
+        window.currentSubTasks = window.currentSubTasks.filter(st => st.id !== id);
+        window.renderSubTasks();
+    };
+
+    window.dragST = function(e, id) {
+        e.stopPropagation();
+        e.dataTransfer.setData("stId", id);
+    };
+
+    window.recalcActualDates = function(task) {
+        if (!task) return;
+        const doneDates = (task.subTasks || [])
+            .filter(st => st.status === 'done' && st.completedAt)
+            .map(st => st.completedAt)
+            .sort();
+
+        if (doneDates.length > 0) {
+            task.actualStartDate = task.actualStartDate ? (doneDates[0] < task.actualStartDate ? doneDates[0] : task.actualStartDate) : doneDates[0];
+            task.actualEndDate = doneDates[doneDates.length - 1];
+        } else {
+            task.actualStartDate = '';
+            task.actualEndDate = '';
+        }
+
+        if (document.getElementById('ganttActualStart')) document.getElementById('ganttActualStart').value = task.actualStartDate;
+        if (document.getElementById('ganttActualEnd')) document.getElementById('ganttActualEnd').value = task.actualEndDate;
+    };
+
+    window.applySubTaskDropReorder = function(draggedId, targetStatus, targetCardId) {
+        if (!draggedId || draggedId === targetCardId) return;
+        const fromIdx = window.currentSubTasks.findIndex(x => x.id === draggedId);
+        if (fromIdx === -1) return;
+
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        const [movedItem] = window.currentSubTasks.splice(fromIdx, 1);
+        movedItem.status = targetStatus;
+        if (targetStatus === 'done') {
+            if (!movedItem.completedAt) movedItem.completedAt = todayStr;
+        } else {
+            movedItem.completedAt = '';
+        }
+
+        if (targetCardId) {
+            const targetIdx = window.currentSubTasks.findIndex(x => x.id === targetCardId);
+            if (targetIdx !== -1) window.currentSubTasks.splice(targetIdx, 0, movedItem);
+            else window.currentSubTasks.push(movedItem);
+        } else {
+            window.currentSubTasks.push(movedItem);
+        }
+
+        const editId = document.getElementById('ganttEditId').value;
+        if (editId) {
+            const task = window.dbData.gantt.tasks.find(x => x.id === editId);
+            if (task) {
+                task.subTasks = JSON.parse(JSON.stringify(window.currentSubTasks));
+                window.recalcActualDates(task);
+            }
+        }
+        window.renderSubTasks();
+    };
+
+    window.dropSTOnCard = function(e, targetCardId, targetStatus) {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = e.dataTransfer.getData("stId");
+        window.applySubTaskDropReorder(id, targetStatus, targetCardId);
+    };
+
+    window.dropST = function(e, status) {
+        e.preventDefault();
+        const id = e.dataTransfer.getData("stId");
+        window.applySubTaskDropReorder(id, status, null);
+    };
+
+    // ==========================================
+    // JOURNAL MODAL
+    // ==========================================
+    window.openJournalModal = function(taskId) {
+        const task = window.dbData.gantt.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        document.getElementById('journalTaskId').value = task.id;
+        document.getElementById('journalTaskTitle').innerText = `📌 แผนงาน: ${task.title}`;
+        document.getElementById('journalInputText').value = task.journalText || '';
+        document.getElementById('journalModal').style.display = 'flex';
+    };
+
+    window.closeJournalModal = function() { document.getElementById('journalModal').style.display = 'none'; };
+
+    window.saveJournal = function() {
+        const task = window.dbData.gantt.tasks.find(t => t.id === document.getElementById('journalTaskId').value);
+        if (task) {
+            task.journalText = document.getElementById('journalInputText').value;
+            window.saveToFirebase();
+            window.renderGantt();
+        }
+        window.closeJournalModal();
+    };
+</script>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyCfK9z6SQB1jZxLHozSJttuFgFiXVyz9-g",
+        authDomain: "my-task-app-23.firebaseapp.com",
+        projectId: "my-task-app-23",
+        storageBucket: "my-task-app-23.firebasestorage.app",
+        messagingSenderId: "1045436406764",
+        appId: "1:1045436406764:web:5cd75f4444c3d82f09bec9"
+    };
+
+    try {
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const boardRef = doc(db, "kanban_board", "main_v3");
+
+        window.saveToFirebase = function() {
+            setDoc(boardRef, window.dbData).catch(error => console.error("Save Error: ", error));
+        };
+
+        onSnapshot(boardRef, (docSnap) => {
+            if (docSnap.exists()) {
+                window.dbData = window.ensureSafeData(docSnap.data());
+            } else {
+                window.saveToFirebase();
+            }
+            window.renderProjectTabs();
+            window.renderGantt();
+        });
+    } catch (e) {
+        console.error("Firebase Error:", e);
+        window.renderProjectTabs();
+        window.renderGantt();
+    }
+</script>
+</body>
+</html>
